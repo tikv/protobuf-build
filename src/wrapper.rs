@@ -17,10 +17,13 @@ pub struct WrapperGen {
     input: String,
     input_file: PathBuf,
     gen_opt: GenOpt,
+    legacy_prost: bool,
 }
 
 impl WrapperGen {
-    pub fn new(file_name: PathBuf, gen_opt: GenOpt) -> WrapperGen {
+    /// `legacy_prost` selects accessors for code that `grpcio-compiler` generated for
+    /// Prost 0.11. Otherwise the accessors target the Prost 0.14 code from `prost-build`.
+    pub fn new(file_name: PathBuf, gen_opt: GenOpt, legacy_prost: bool) -> WrapperGen {
         let input = String::from_utf8(
             fs::read(&file_name).unwrap_or_else(|_| panic!("Could not read {:?}", file_name)),
         )
@@ -29,6 +32,7 @@ impl WrapperGen {
             input,
             gen_opt,
             input_file: file_name,
+            legacy_prost,
         }
     }
 
@@ -48,13 +52,14 @@ impl WrapperGen {
     {
         let file = ::syn::parse_file(&self.input).expect("Could not parse file");
         writeln!(buf, "// Generated file, please don't edit manually.\n")?;
-        generate_from_items(&file.items, self.gen_opt, "", buf)
+        generate_from_items(&file.items, self.gen_opt, self.legacy_prost, "", buf)
     }
 }
 
 fn generate_from_items<W>(
     items: &[Item],
     gen_opt: GenOpt,
+    legacy_prost: bool,
     prefix: &str,
     buf: &mut W,
 ) -> Result<(), io::Error>
@@ -64,7 +69,7 @@ where
     for item in items {
         if let Item::Struct(item) = item {
             if is_message(&item.attrs) {
-                generate_struct(item, gen_opt, prefix, buf)?;
+                generate_struct(item, gen_opt, legacy_prost, prefix, buf)?;
             }
         } else if let Item::Enum(item) = item {
             if is_enum(&item.attrs) {
@@ -73,7 +78,7 @@ where
         } else if let Item::Mod(m) = item {
             if let Some(ref content) = m.content {
                 let prefix = format!("{}{}::", prefix, m.ident);
-                generate_from_items(&content.1, gen_opt, &prefix, buf)?;
+                generate_from_items(&content.1, gen_opt, legacy_prost, &prefix, buf)?;
             }
         }
     }
@@ -83,6 +88,7 @@ where
 fn generate_struct<W>(
     item: &ItemStruct,
     gen_opt: GenOpt,
+    legacy_prost: bool,
     prefix: &str,
     buf: &mut W,
 ) -> Result<(), io::Error>
@@ -101,7 +107,7 @@ where
                 .as_ref()
                 .map(|i| (i, &f.ty, FieldKind::from_attrs(&f.attrs, prefix)))
         })
-        .filter_map(|(n, t, (k, deprecated))| k.methods(t, n, deprecated))
+        .filter_map(|(n, t, (k, deprecated))| k.methods(t, n, deprecated, legacy_prost))
         .map(|m| m.write_methods(buf, gen_opt))
         .collect::<Result<Vec<_>, _>>()?;
     writeln!(buf, "}}")?;
@@ -348,13 +354,21 @@ impl FieldKind {
         unreachable!("Unknown field kind");
     }
 
-    fn methods(&self, ty: &Type, ident: &Ident, deprecated: bool) -> Option<FieldMethods> {
+    fn methods(
+        &self,
+        ty: &Type,
+        ident: &Ident,
+        deprecated: bool,
+        legacy_prost: bool,
+    ) -> Option<FieldMethods> {
         let mut result = FieldMethods::new(ty, ident, deprecated);
         match self {
             FieldKind::Optional(fk) => {
                 let unwrapped_type = unwrap_type(ty, "Option");
                 let unboxed_type = unwrap_type(&unwrapped_type, "Box");
-                let nested_methods = fk.methods(&unwrapped_type, ident, deprecated).unwrap();
+                let nested_methods = fk
+                    .methods(&unwrapped_type, ident, deprecated, legacy_prost)
+                    .unwrap();
                 let unwrapped_type = unwrapped_type.into_token_stream().to_string();
                 let unboxed_type = unboxed_type.into_token_stream().to_string();
 
@@ -429,7 +443,7 @@ impl FieldKind {
                             None => {}::default(),
                         }}",
                         result.name,
-                        enum_from_i32(t, "v"),
+                        enum_from_i32(t, "v", legacy_prost),
                         t,
                     ),
                     _ => format!(
@@ -525,7 +539,7 @@ impl FieldKind {
                         Some(e) => e,
                         None => panic!(\"Unknown enum variant: {{}}\", self.{1}),
                     }}",
-                    enum_from_i32(enum_type, &format!("self.{}", result.name)),
+                    enum_from_i32(enum_type, &format!("self.{}", result.name), legacy_prost),
                     result.name,
                 ));
             }
@@ -753,10 +767,10 @@ fn is_enum(attrs: &[Attribute]) -> bool {
     false
 }
 
-fn enum_from_i32(enum_type: &str, value: &str) -> String {
+fn enum_from_i32(enum_type: &str, value: &str, legacy_prost: bool) -> String {
     let enum_type = type_in_expr_context(enum_type);
     // grpcio-compiler still generates code for Prost 0.11.
-    if cfg!(feature = "grpcio-prost-codec") {
+    if legacy_prost {
         format!("{}::from_i32({})", enum_type, value)
     } else {
         format!(

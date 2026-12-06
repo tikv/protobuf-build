@@ -11,6 +11,9 @@ protobuf-codec = ["protobuf-build/protobuf-codec"]
 prost-codec = ["protobuf-build/prost-codec", "dep:prost-current"]
 grpcio-protobuf-codec = ["protobuf-codec", "protobuf-build/grpcio-protobuf-codec"]
 grpcio-prost-codec = ["protobuf-build/grpcio-prost-codec", "dep:prost-legacy"]
+# Another crate in the build enables `grpcio-prost-codec`, and this crate opts out
+# of the gRPC generator to keep Prost 0.14 output.
+grpcio-prost-codec-opt-out = ["protobuf-build/grpcio-prost-codec", "dep:prost-current"]
 
 [dependencies]
 protobuf = "2"
