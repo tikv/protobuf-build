@@ -1,12 +1,12 @@
 // Copyright 2019 PingCAP, Inc.
 
-#[cfg(any(feature = "prost-codec", feature = "grpcio-prost-codec-opt-out"))]
-extern crate prost_current as prost;
 #[cfg(all(
     feature = "grpcio-prost-codec",
     not(feature = "grpcio-prost-codec-opt-out")
 ))]
-extern crate prost_legacy as prost;
+extern crate prost_0_11 as prost;
+#[cfg(any(feature = "prost-codec", feature = "grpcio-prost-codec-opt-out"))]
+extern crate prost_0_14 as prost;
 
 #[allow(dead_code)]
 #[allow(unknown_lints)]
@@ -65,8 +65,8 @@ mod tests {
         record.get_required_status();
     }
 
-    // Prost 0.14 derives `Copy` for messages whose fields are all `Copy`. The
-    // Prost 0.11 generator from `grpcio-compiler` does not.
+    // prost-build (Prost 0.14) derives `Copy` for messages whose fields are all
+    // `Copy`. grpcio-compiler (Prost 0.11) does not.
     #[cfg(any(feature = "prost-codec", feature = "grpcio-prost-codec-opt-out"))]
     #[test]
     fn prost_build_output_derives_copy() {

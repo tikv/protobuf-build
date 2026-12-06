@@ -30,7 +30,7 @@ code paths define `Builder::generate_files`. Disable the default features when y
 
 ```toml
 [build-dependencies]
-protobuf-build = { version = "0.16", default-features = false, features = ["prost-codec"] }
+protobuf-build = { version = "0.16.1", default-features = false, features = ["prost-codec"] }
 ```
 
 For gRPC Prost code, use `features = ["grpcio-prost-codec"]` instead. It enables `prost-codec` itself.

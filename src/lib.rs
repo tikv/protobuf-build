@@ -14,6 +14,17 @@ mod protobuf_impl;
 #[cfg(feature = "prost-codec")]
 mod prost_impl;
 
+/// The tool that generates Prost code. Names the tool, not a Prost version,
+/// because the versions each tool targets change over time.
+#[cfg(feature = "prost-codec")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ProstGenerator {
+    /// `prost-build`.
+    ProstBuild,
+    /// `grpcio-compiler`, which also generates gRPC services.
+    GrpcioCompiler,
+}
+
 use bitflags::bitflags;
 use regex::Regex;
 use std::env;
@@ -143,8 +154,12 @@ impl Builder {
     }
 
     #[cfg(feature = "prost-codec")]
-    fn uses_grpcio_prost_generator(&self) -> bool {
-        cfg!(feature = "grpcio-prost-codec") && self.grpcio_prost_generator
+    fn prost_generator(&self) -> ProstGenerator {
+        if cfg!(feature = "grpcio-prost-codec") && self.grpcio_prost_generator {
+            ProstGenerator::GrpcioCompiler
+        } else {
+            ProstGenerator::ProstBuild
+        }
     }
 
     /// Finds proto files to operate on in the `proto_dir` directory.
