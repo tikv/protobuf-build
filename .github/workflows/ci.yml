@@ -27,6 +27,9 @@ jobs:
     - run: >-
         cargo test --no-default-features
         --features grpcio-prost-codec,tests/grpcio-prost-codec --all -- --nocapture
+    - run: >-
+        cargo test --no-default-features
+        --features grpcio-prost-codec,tests/grpcio-prost-codec-opt-out --all -- --nocapture
 
   Linux-Nightly:
     name: Linux-Nightly
@@ -45,3 +48,6 @@ jobs:
     - run: >-
         cargo test --no-default-features
         --features grpcio-prost-codec,tests/grpcio-prost-codec --all -- --nocapture
+    - run: >-
+        cargo test --no-default-features
+        --features grpcio-prost-codec,tests/grpcio-prost-codec-opt-out --all -- --nocapture

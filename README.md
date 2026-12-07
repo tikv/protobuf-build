@@ -30,11 +30,23 @@ code paths define `Builder::generate_files`. Disable the default features when y
 
 ```toml
 [build-dependencies]
-protobuf-build = { version = "0.16", default-features = false, features = ["prost-codec"] }
+protobuf-build = { version = "0.16.1", default-features = false, features = ["prost-codec"] }
 ```
 
 For gRPC Prost code, use `features = ["grpcio-prost-codec"]` instead. It enables `prost-codec` itself.
-Do not combine standalone Prost 0.14 generation and gRPC Prost 0.11 generation in one Cargo build.
-Cargo merges features across the dependency graph. If one crate enables `grpcio-prost-codec`, all
-crates use the Prost 0.11 generator. Their enum accessors then call the deprecated `from_i32`, and
-builds that deny warnings fail.
+Cargo merges features across the dependency graph. If one crate enables `grpcio-prost-codec`, every
+crate that uses this builder gets the Prost 0.11 generator by default. A crate that depends on
+Prost 0.14 should opt out in its build script, so it keeps the `prost-build` output whatever other
+crates enable:
+
+```rust
+let mut builder = protobuf_build::Builder::new();
+builder.search_dir_for_protos("proto");
+// Always use prost-build (Prost 0.14), even if another crate enables
+// `grpcio-prost-codec`. This call has no effect on other codecs.
+builder.grpcio_prost_generator(false);
+builder.generate();
+```
+
+Without the opt-out, the generated enum accessors call the deprecated `from_i32`, and builds that
+deny warnings fail.

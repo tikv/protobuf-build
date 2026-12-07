@@ -1,9 +1,12 @@
 // Copyright 2019 PingCAP, Inc.
 
-#[cfg(feature = "prost-codec")]
-extern crate prost_current as prost;
-#[cfg(feature = "grpcio-prost-codec")]
-extern crate prost_legacy as prost;
+#[cfg(all(
+    feature = "grpcio-prost-codec",
+    not(feature = "grpcio-prost-codec-opt-out")
+))]
+extern crate prost_0_11 as prost;
+#[cfg(any(feature = "prost-codec", feature = "grpcio-prost-codec-opt-out"))]
+extern crate prost_0_14 as prost;
 
 #[allow(dead_code)]
 #[allow(unknown_lints)]
@@ -16,7 +19,14 @@ mod protos {
     include!(concat!(env!("OUT_DIR"), "/protos/mod.rs"));
 }
 
-#[cfg(all(test, any(feature = "prost-codec", feature = "grpcio-prost-codec")))]
+#[cfg(all(
+    test,
+    any(
+        feature = "prost-codec",
+        feature = "grpcio-prost-codec",
+        feature = "grpcio-prost-codec-opt-out"
+    )
+))]
 mod tests {
     use super::protos::compat::{Record, Status};
     use prost::Message;
@@ -53,5 +63,21 @@ mod tests {
             ..Record::default()
         };
         record.get_required_status();
+    }
+
+    // prost-build (Prost 0.14) derives `Copy` for messages whose fields are all
+    // `Copy`. grpcio-compiler (Prost 0.11) does not.
+    #[cfg(any(feature = "prost-codec", feature = "grpcio-prost-codec-opt-out"))]
+    #[test]
+    fn prost_build_output_derives_copy() {
+        use super::protos::compat::Position;
+
+        fn assert_copy<T: Copy>() {}
+        assert_copy::<Position>();
+
+        let mut position = Position::default();
+        position.set_index(7);
+        let copied = position;
+        assert_eq!(copied.get_index(), position.get_index());
     }
 }

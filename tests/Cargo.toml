@@ -8,14 +8,17 @@ build = "build.rs"
 
 [features]
 protobuf-codec = ["protobuf-build/protobuf-codec"]
-prost-codec = ["protobuf-build/prost-codec", "dep:prost-current"]
+prost-codec = ["protobuf-build/prost-codec", "dep:prost-0-14"]
 grpcio-protobuf-codec = ["protobuf-codec", "protobuf-build/grpcio-protobuf-codec"]
-grpcio-prost-codec = ["protobuf-build/grpcio-prost-codec", "dep:prost-legacy"]
+grpcio-prost-codec = ["protobuf-build/grpcio-prost-codec", "dep:prost-0-11"]
+# Enables `grpcio-prost-codec`, as another crate in the build might, and opts out
+# of the gRPC generator in build.rs to keep the prost-build output.
+grpcio-prost-codec-opt-out = ["protobuf-build/grpcio-prost-codec", "dep:prost-0-14"]
 
 [dependencies]
 protobuf = "2"
-prost-current = { package = "prost", version = "0.14", optional = true }
-prost-legacy = { package = "prost", version = "0.11", optional = true }
+prost-0-14 = { package = "prost", version = "0.14", optional = true }
+prost-0-11 = { package = "prost", version = "0.11", optional = true }
 lazy_static = "1.4"
 
 [build-dependencies]
