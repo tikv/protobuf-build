@@ -11,6 +11,9 @@ protobuf-codec = ["protobuf-build/protobuf-codec"]
 prost-codec = ["protobuf-build/prost-codec", "dep:prost-current"]
 grpcio-protobuf-codec = ["protobuf-codec", "protobuf-build/grpcio-protobuf-codec"]
 grpcio-prost-codec = ["protobuf-build/grpcio-prost-codec", "dep:prost-legacy"]
+# Another crate in the build enables grpcio-prost-codec, but this crate selects
+# the prost-build generator in its build script.
+explicit-prost-build = ["prost-codec", "protobuf-build/grpcio-prost-codec"]
 
 [dependencies]
 protobuf = "2"

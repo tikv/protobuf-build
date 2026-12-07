@@ -77,6 +77,8 @@ pub struct Builder {
     out_dir: String,
     #[cfg(feature = "prost-codec")]
     wrapper_opts: GenOpt,
+    #[cfg(feature = "prost-codec")]
+    prost_generator: ProstGenerator,
     package_name: Option<String>,
     #[cfg(feature = "grpcio-protobuf-codec")]
     re_export_services: bool,
@@ -95,6 +97,8 @@ impl Builder {
             out_dir: format!("{}/protos", var("OUT_DIR").expect("No OUT_DIR defined")),
             #[cfg(feature = "prost-codec")]
             wrapper_opts: GenOpt::all(),
+            #[cfg(feature = "prost-codec")]
+            prost_generator: ProstGenerator::default(),
             package_name: None,
             #[cfg(feature = "grpcio-protobuf-codec")]
             re_export_services: true,
@@ -123,6 +127,18 @@ impl Builder {
     }
 
     /// Finds proto files to operate on in the `proto_dir` directory.
+    /// Selects the generator for Prost code.
+    ///
+    /// The default depends on the crate features, which Cargo merges across the
+    /// dependency graph. A crate whose generated code needs a specific Prost
+    /// version should set the generator explicitly, so that another crate that
+    /// enables `grpcio-prost-codec` does not change it.
+    #[cfg(feature = "prost-codec")]
+    pub fn prost_generator(&mut self, generator: ProstGenerator) -> &mut Self {
+        self.prost_generator = generator;
+        self
+    }
+
     pub fn search_dir_for_protos(&mut self, proto_dir: &str) -> &mut Self {
         self.files = fs::read_dir(proto_dir)
             .expect("Couldn't read proto directory")
@@ -264,6 +280,30 @@ impl Builder {
 impl Default for Builder {
     fn default() -> Builder {
         Builder::new()
+    }
+}
+
+/// The generator used for Prost code.
+#[cfg(feature = "prost-codec")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum ProstGenerator {
+    /// Generates messages with `prost-build` for Prost 0.14.
+    ProstBuild,
+    /// Generates messages and gRPC services with `grpcio-compiler` for Prost 0.11.
+    #[cfg(feature = "grpcio-prost-codec")]
+    Grpcio,
+}
+
+#[cfg(feature = "prost-codec")]
+impl Default for ProstGenerator {
+    /// Returns `Grpcio` when the `grpcio-prost-codec` feature is enabled, and
+    /// `ProstBuild` otherwise.
+    fn default() -> ProstGenerator {
+        #[cfg(feature = "grpcio-prost-codec")]
+        return ProstGenerator::Grpcio;
+        #[cfg(not(feature = "grpcio-prost-codec"))]
+        return ProstGenerator::ProstBuild;
     }
 }
 

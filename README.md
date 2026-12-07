@@ -34,7 +34,13 @@ protobuf-build = { version = "0.16", default-features = false, features = ["pros
 ```
 
 For gRPC Prost code, use `features = ["grpcio-prost-codec"]` instead. It enables `prost-codec` itself.
-Do not combine standalone Prost 0.14 generation and gRPC Prost 0.11 generation in one Cargo build.
-Cargo merges features across the dependency graph. If one crate enables `grpcio-prost-codec`, all
-crates use the Prost 0.11 generator. Their enum accessors then call the deprecated `from_i32`, and
-builds that deny warnings fail.
+Cargo merges features across the dependency graph. If one crate enables `grpcio-prost-codec`, every
+crate that relies on the default generator uses the Prost 0.11 generator. A crate that needs Prost
+0.14 code should select the generator in its build script:
+
+```rust
+let mut builder = protobuf_build::Builder::new();
+builder.search_dir_for_protos("proto");
+builder.prost_generator(protobuf_build::ProstGenerator::ProstBuild);
+builder.generate();
+```
